@@ -1,0 +1,11 @@
+[package]
+name = "hdm-cli"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+description = "Command-line tester for the download engine"
+
+[dependencies]
+engine = { path = "../engine" }
+serde_json = "1"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "time", "signal"] }

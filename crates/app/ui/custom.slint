@@ -1,0 +1,271 @@
+import { ListView, TextEdit } from "std-widgets.slint";
+import { Theme, Quiet, Label, Bar, Btn, Field, Icon, Kind, Num, Pick, Check, Dialog, Card, Title } from "theme.slint";
+import { Icons } from "icons.slint";
+
+export struct Link {
+    // 0 nothing to do yet, 1 download, 2 stop, 3 go on, 4 open the folder, 5 check again, 6 open the page
+    act: int,
+    checked: bool,
+    usable: bool,
+    kind: int,
+    name: string,
+    place: string,
+    what: string,
+    length: string,
+    size: string,
+    qualities: [string],
+    quality: int,
+    status: string,
+    // 0 quiet, 1 running, 2 good, 3 bad
+    tone: int,
+    // -1: no bar
+    progress: float,
+}
+
+component Head inherits Quiet {
+    vertical-alignment: center;
+    font-weight: 500;
+    overflow: elide;
+}
+
+export component CustomWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Custom playlist";
+    preferred-width: 1140px;
+    preferred-height: 720px;
+    min-width: 960px;
+    min-height: 560px;
+    in property <[Link]> links;
+    // A file is being dragged over the window.
+    in property <bool> over;
+    // The box for typed links is open.
+    in-out property <bool> adding;
+    in-out property <string> typed <=> box.typed;
+    in property <string> message;
+    in property <bool> bad;
+    in-out property <string> name;
+    in-out property <string> folder;
+    in-out property <bool> numbers;
+    // Some links have qualities to choose from.
+    in property <bool> videos;
+    in-out property <int> form;
+    in-out property <int> quality;
+    // First "New queue with this name", then the ones that exist.
+    in property <[string]> queues;
+    in-out property <int> queue;
+    in-out property <int> at-once: 3;
+    in-out property <int> most;
+    in property <int> picked;
+    // So many chosen links are still being checked.
+    in property <int> checking;
+    in property <int> failed;
+    in property <string> total;
+    callback open-files();
+    callback open-box();
+    callback add-typed();
+    callback check(int);
+    callback check-all(bool);
+    callback act(int);
+    callback drop-line(int);
+    callback choose(int, int);
+    callback choose-all();
+    callback check-again();
+    callback clear();
+    callback renamed();
+    callback browse();
+    callback start(bool);
+    callback cancel();
+    callback hide-it();
+    escape => { if (root.adding) { root.adding = false; } else { root.hide-it(); } }
+    public function paste-links() { box.paste(); }
+
+    // Set afterwards, because the width of the window itself depends on its columns.
+    property <bool> wide: true;
+    changed width => { root.wide = root.width > 1040px; }
+    property <length> w-act: 34px;
+    property <length> w-what: 76px;
+    property <length> w-length: 58px;
+    property <length> w-size: 116px;
+    property <length> w-quality: 120px;
+    property <length> w-status: 158px;
+
+    VerticalLayout {
+        VerticalLayout {
+            padding: 18px;
+            padding-bottom: 14px;
+            spacing: 12px;
+            // Always there and only hidden, so that the text box can take the clipboard.
+            Rectangle {
+                height: root.adding ? 178px : root.links.length == 0 ? 156px : 76px;
+                Rectangle {
+                    visible: !root.adding;
+                    border-radius: 12px;
+                    border-width: root.over ? 2px : 1.5px;
+                    border-color: root.over ? Theme.amber : Theme.accent.with-alpha(0.55);
+                    background: root.over ? Theme.amber.with-alpha(0.14) : Theme.accent.with-alpha(Theme.dark ? 0.1 : 0.05);
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 16px;
+                        padding: 12px;
+                        VerticalLayout { alignment: center; Icon { source: Icons.links; tint: root.over ? Theme.amber : Theme.accent; width: root.links.length == 0 ? 44px : 32px; height: self.width; } }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            Text { text: root.over ? "Let go to read the links" : "Drag a file with links here"; color: Theme.text; font-size: root.links.length == 0 ? 17px : 14px; font-weight: 600; }
+                            Quiet { text: "TXT, CSV, MD, HTML, M3U or any other text file"; }
+                        }
+                        VerticalLayout { alignment: center; padding-left: 12px; Btn { text: "Browse…"; icon: Icons.folder; primary: root.links.length == 0; clicked => { root.open-files(); } } }
+                    }
+                }
+                box := Card {
+                    visible: root.adding;
+                    in-out property <string> typed <=> edit.text;
+                    function paste() { edit.text = ""; edit.focus(); edit.paste(); }
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+                        edit := TextEdit { height: 108px; enabled: root.adding; font-size: 13px; wrap: no-wrap; placeholder-text: "Paste or type links here, one in each line"; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Quiet { text: "You can also paste a whole text. HDM takes only the links out of it."; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; min-width: 40px; }
+                            Btn { text: "Close"; bare: true; enabled: root.adding; clicked => { root.adding = false; } }
+                            Btn { text: "Add to the list"; primary: true; enabled: root.adding && edit.text != ""; clicked => { root.add-typed(); } }
+                        }
+                    }
+                }
+            }
+            if root.message != "": Text { text: root.message; color: root.bad ? Theme.bad : Theme.quiet; font-size: 12px; wrap: word-wrap; }
+            if root.links.length > 0: HorizontalLayout {
+                spacing: 10px;
+                if root.videos: Pick { width: 250px; model: ["Best quality (MKV)", "MP4 for every device (to 1080p)", "Sound only (M4A)"]; current <=> root.form; selected => { root.choose-all(); } }
+                if root.videos: Pick { width: 160px; enabled: root.form != 2; model: ["Best available", "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p", "240p", "144p"]; current <=> root.quality; selected => { root.choose-all(); } }
+                Rectangle { horizontal-stretch: 1; }
+                if root.failed > 0: Btn { text: root.failed == 1 ? "Check 1 failed link again" : "Check " + root.failed + " failed links again"; icon: Icons.again; bare: true; clicked => { root.check-again(); } }
+                Btn { text: "Select all"; bare: true; clicked => { root.check-all(true); } }
+                Btn { text: "Select none"; bare: true; clicked => { root.check-all(false); } }
+                Btn { text: "Clear list"; bare: true; clicked => { root.clear(); } }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        HorizontalLayout {
+            height: 32px;
+            padding-left: 18px;
+            padding-right: 22px;
+            spacing: 12px;
+            Rectangle { width: root.w-act + 18px + 12px; }
+            Head { text: "Name"; horizontal-stretch: 1; min-width: 120px; }
+            Head { text: "Type"; width: root.w-what; }
+            if root.wide: Head { text: "Length"; width: root.w-length; horizontal-alignment: right; }
+            Head { text: "Size"; width: root.w-size; horizontal-alignment: right; }
+            Rectangle { width: 2px; }
+            Head { text: "Quality"; width: root.w-quality; }
+            Head { text: "Status"; width: root.w-status; }
+            Rectangle { width: 28px; }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.surface;
+            if root.links.length == 0: VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+                Text { text: "No links yet"; color: Theme.text; font-size: 15px; font-weight: 600; horizontal-alignment: center; }
+                Quiet { text: "Files, videos and YouTube links and playlists can be mixed. In a CSV table, a column called “Name” gives the names of the files."; font-size: 13px; horizontal-alignment: center; }
+            }
+            ListView {
+                for link[i] in root.links: Rectangle {
+                    height: 50px;
+                    accessible-role: list-item;
+                    accessible-label: link.name + ", " + link.status;
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 22px;
+                        spacing: 12px;
+                        VerticalLayout {
+                            width: root.w-act;
+                            alignment: center;
+                            Btn {
+                                height: 32px;
+                                primary: link.act == 1;
+                                bare: link.act == 0;
+                                enabled: link.act > 0;
+                                icon: [Icons.clock, Icons.active, Icons.stop, Icons.play, Icons.folder, Icons.again, Icons.browser][link.act];
+                                hint: ["", "Download this one now", "Stop", "Continue", "Open the folder", "Check again", "Open the page in the browser"][link.act];
+                                clicked => { root.act(i); }
+                            }
+                        }
+                        VerticalLayout { alignment: center; Check { width: 18px; own: false; checked: link.checked; enabled: link.usable; toggled => { root.check(i); } } }
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 11px;
+                            VerticalLayout { alignment: center; Kind { kind: link.kind; size: 30px; } }
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 3px;
+                                Text { text: link.name; color: Theme.text; font-weight: 500; overflow: elide; min-width: 80px; }
+                                Text { text: link.place; color: link.tone == 3 ? Theme.bad : Theme.quiet; font-size: 12px; overflow: elide; min-width: 80px; }
+                            }
+                        }
+                        Quiet { text: link.what; width: root.w-what; vertical-alignment: center; overflow: elide; }
+                        if root.wide: Quiet { text: link.length; width: root.w-length; horizontal-alignment: right; vertical-alignment: center; }
+                        Label { text: link.size; width: root.w-size; horizontal-alignment: right; font-weight: 600; overflow: elide; }
+                        Rectangle { width: 2px; }
+                        VerticalLayout {
+                            width: root.w-quality;
+                            alignment: center;
+                            if link.qualities.length > 0: Pick { min-width: root.w-quality; enabled: link.usable && root.form != 2; model: link.qualities; own: false; current: link.quality; picked(n) => { root.choose(i, n); } }
+                        }
+                        VerticalLayout {
+                            width: root.w-status;
+                            alignment: center;
+                            spacing: 6px;
+                            Text { text: link.status; color: [Theme.quiet, Theme.text, Theme.good, Theme.bad][link.tone]; font-size: 12px; font-weight: link.tone == 0 ? 400 : 600; overflow: elide; }
+                            if link.progress >= 0: Bar { value: link.progress; height: 5px; }
+                        }
+                        VerticalLayout { width: 28px; alignment: center; Btn { bare: true; height: 28px; width: 28px; icon: Icons.close; hint: "Take off this list"; clicked => { root.drop-line(i); } } }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; opacity: 0.6; }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                Label { text: "Folder"; width: 46px; }
+                Field { text <=> root.folder; }
+                Btn { icon: Icons.folder; hint: "Choose a folder"; clicked => { root.browse(); } }
+                Check { text: "Number the files"; width: 142px; checked <=> root.numbers; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Label { text: "Queue"; width: 46px; }
+                Pick { width: 210px; horizontal-stretch: root.queue == 0 ? 0 : 1; model: root.queues; current <=> root.queue; }
+                if root.queue == 0: Field { text <=> root.name; placeholder: "Name of the queue"; edited => { root.renamed(); } }
+                if root.queue == 0: Label { text: "At once"; }
+                if root.queue == 0: Num { value <=> root.at-once; minimum: 1; maximum: 16; }
+                if root.queue == 0: Label { text: root.most == 0 ? "No speed limit" : "Speed limit"; width: 96px; horizontal-alignment: right; }
+                if root.queue == 0: Num { value <=> root.most; unit: "KB/s"; maximum: 1000000; step: 250; }
+                if root.queue != 0: Quiet { text: "This queue keeps its own settings."; vertical-alignment: center; horizontal-stretch: 1; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Btn { text: "Add more links"; icon: Icons.plus; clicked => { root.open-box(); } }
+                Quiet { text: root.total; horizontal-stretch: 1; vertical-alignment: center; horizontal-alignment: right; overflow: elide; min-width: 40px; }
+                Btn { text: "Cancel"; clicked => { root.cancel(); } }
+                Btn { text: "Only add to queue"; enabled: root.picked > 0 && root.checking == 0; clicked => { root.start(false); } }
+                Btn {
+                    text: root.checking > 0 ? "Checking " + root.checking + (root.checking == 1 ? " link…" : " links…") : root.picked == 0 ? "Download" : root.picked == 1 ? "Download 1 link" : "Download " + root.picked + " links";
+                    icon: Icons.active;
+                    primary: true;
+                    enabled: root.picked > 0 && root.checking == 0;
+                    clicked => { root.start(true); }
+                }
+            }
+        }
+    }
+}

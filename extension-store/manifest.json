@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "Hadali Download Manager",
+  "short_name": "HDM",
+  "version": "0.6.3",
+  "description": "Hands downloads and videos of websites to the Hadali Download Manager app on this computer.",
+  "minimum_chrome_version": "120",
+  "permissions": [
+    "downloads",
+    "nativeMessaging",
+    "cookies",
+    "webRequest",
+    "storage",
+    "contextMenus",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Hadali Download Manager",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "exclude_matches": [
+        "*://*.youtube.com/*",
+        "*://*.youtube-nocookie.com/*"
+      ],
+      "js": [
+        "button.js",
+        "sites.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ]
+}

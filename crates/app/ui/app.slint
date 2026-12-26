@@ -1,0 +1,34 @@
+export { Theme, Part } from "theme.slint";
+export { MainWindow, Row, Nav } from "main.slint";
+export { AddWindow, StartWindow, LaterWindow, ProgressWindow, DoneWindow, RemoveWindow, Choice, Piece } from "dialogs.slint";
+export { QueueWindow, Waiting } from "queues.slint";
+export { PlaylistWindow, Entry } from "playlist.slint";
+export { CustomWindow, Link } from "custom.slint";
+export { ConnectWindow, Step } from "connect.slint";
+export { SettingsWindow } from "settings.slint";
+import { Job, TrayWindow } from "tray.slint";
+export { Job, TrayWindow }
+
+// Linux: the desktop draws this menu itself, so the bar is made of letters. Windows has TrayWindow instead.
+export component Tray inherits SystemTrayIcon {
+    icon: @image-url("icon.png");
+    in property <string> hint: "Hadali Download Manager";
+    tooltip: root.hint;
+    title: "Hadali Download Manager";
+    in property <string> summary;
+    in property <[Job]> jobs;
+    in property <bool> busy;
+    callback show-main();
+    callback show-job(int);
+    callback stop-all();
+    callback quit();
+    clicked => { root.show-main(); }
+    Menu {
+        MenuItem { title: root.summary; activated => { root.show-main(); } }
+        for job in root.jobs: MenuItem { title: job.text; activated => { root.show-job(job.id); } }
+        MenuSeparator { }
+        MenuItem { title: "Open HDM"; activated => { root.show-main(); } }
+        MenuItem { title: "Stop all"; enabled: root.busy; activated => { root.stop-all(); } }
+        MenuItem { title: "Quit"; activated => { root.quit(); } }
+    }
+}

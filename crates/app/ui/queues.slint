@@ -1,0 +1,167 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Quiet, Label, Btn, Field, Icon, Num, Switch, Dialog, Card, Title } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Nav } from "main.slint";
+
+export struct Waiting { id: int, name: string, info: string }
+
+export component QueueWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Queues";
+    preferred-width: 860px;
+    preferred-height: 620px;
+    min-width: 760px;
+    min-height: 520px;
+    in property <[Nav]> queues;
+    in property <int> chosen;
+    in property <bool> running;
+    in-out property <string> name;
+    in-out property <int> at-once;
+    in-out property <int> most;
+    in-out property <int> least;
+    in-out property <bool> timed-start;
+    in-out property <bool> timed-stop;
+    in-out property <string> start-at;
+    in-out property <string> stop-at;
+    in-out property <[bool]> days;
+    in property <string> error;
+    in property <[Waiting]> items;
+    callback cancel();
+    escape => { root.cancel(); }
+    callback choose(int);
+    callback add();
+    callback delete();
+    callback switch();
+    // Every change counts at once.
+    callback edited();
+    callback move(int, bool);
+    callback take-out(int);
+    HorizontalLayout {
+        Rectangle {
+            width: 210px;
+            background: Theme.side;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 2px;
+                for queue in root.queues: Rectangle {
+                    height: 38px;
+                    border-radius: 8px;
+                    background: queue.id == root.chosen ? Theme.chosen : spot.has-hover ? Theme.hover : transparent;
+                    accessible-role: tab;
+                    accessible-label: queue.name;
+                    accessible-item-selected: queue.id == root.chosen;
+                    spot := TouchArea { mouse-cursor: pointer; clicked => { root.choose(queue.id); } }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; Icon { source: queue.running ? Icons.play : Icons.queues; tint: queue.running ? Theme.amber : queue.id == root.chosen ? Theme.accent : Theme.quiet; } }
+                        Label { text: queue.name; overflow: elide; horizontal-stretch: 1; min-width: 20px; font-weight: queue.id == root.chosen ? 600 : 400; }
+                        if queue.count > 0: Quiet { text: queue.count; vertical-alignment: center; }
+                    }
+                }
+                Rectangle { vertical-stretch: 1; }
+                Btn { text: "New queue"; icon: Icons.plus; clicked => { root.add(); } }
+            }
+        }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 14px;
+            HorizontalLayout {
+                spacing: 8px;
+                Field { text <=> root.name; edited => { root.edited(); } }
+                // The main queue always stays.
+                if root.chosen != 1: Btn { icon: Icons.remove; hint: "Delete this queue; its downloads move to the main queue"; clicked => { root.delete(); } }
+                Btn { text: root.running ? "Stop queue" : "Start queue"; icon: root.running ? Icons.stop : Icons.play; primary: true; min-width: 130px; clicked => { root.switch(); } }
+            }
+            Card {
+                vertical-stretch: 0;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+                    HorizontalLayout {
+                        spacing: 12px;
+                        Label { text: "Downloads at the same time"; horizontal-stretch: 1; }
+                        Num { value <=> root.at-once; minimum: 1; maximum: 16; edited => { root.edited(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Label { text: "Maximum speed"; }
+                            Quiet { text: root.most == 0 ? "0 = as fast as possible" : "For all its downloads together"; }
+                        }
+                        Num { value <=> root.most; unit: "KB/s"; maximum: 1000000; step: 250; edited => { root.edited(); } }
+                    }
+                    HorizontalLayout {
+                        spacing: 12px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Label { text: "Minimum speed"; }
+                            Quiet { text: root.least == 0 ? "0 = no wish" : "Other downloads are slowed down until this queue has it"; }
+                        }
+                        Num { value <=> root.least; unit: "KB/s"; maximum: 1000000; step: 250; edited => { root.edited(); } }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        spacing: 24px;
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Switch { text: "Start at"; checked <=> root.timed-start; toggled => { root.edited(); } }
+                            Field { width: 72px; text <=> root.start-at; align: center; enabled: root.timed-start; edited => { root.edited(); } }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            Switch { text: "Stop at"; checked <=> root.timed-stop; toggled => { root.edited(); } }
+                            Field { width: 72px; text <=> root.stop-at; align: center; enabled: root.timed-stop; edited => { root.edited(); } }
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                    }
+                    if root.timed-start: HorizontalLayout {
+                        alignment: start;
+                        spacing: 6px;
+                        for day[i] in ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]: Rectangle {
+                            width: 50px;
+                            height: 30px;
+                            border-radius: 8px;
+                            background: root.days[i] ? Theme.button : Theme.track;
+                            accessible-role: checkbox;
+                            accessible-label: day;
+                            accessible-checked: root.days[i];
+                            Label { text: day; color: root.days[i] ? #ffffff : Theme.quiet; horizontal-alignment: center; }
+                            TouchArea { mouse-cursor: pointer; clicked => { root.days[i] = !root.days[i]; root.edited(); } }
+                        }
+                    }
+                    if root.error != "": Text { text: root.error; color: Theme.bad; }
+                }
+            }
+            Label { text: root.items.length == 0 ? "No downloads wait in this queue" : "Order of the downloads"; font-weight: 600; }
+            Card {
+                vertical-stretch: 1;
+                min-height: 90px;
+                if root.items.length == 0: Quiet { text: "Press “Download later” before a download, or right-click one in the main window."; }
+                ListView {
+                    x: 6px;
+                    y: 6px;
+                    width: parent.width - 12px;
+                    height: parent.height - 12px;
+                    for item[i] in root.items: HorizontalLayout {
+                        height: 38px;
+                        padding-left: 10px;
+                        padding-right: 8px;
+                        spacing: 6px;
+                        Quiet { text: i + 1; width: 24px; vertical-alignment: center; }
+                        Label { text: item.name; overflow: elide; horizontal-stretch: 1; min-width: 40px; }
+                        Quiet { text: item.info; vertical-alignment: center; horizontal-alignment: right; min-width: 110px; }
+                        VerticalLayout { alignment: center; Btn { bare: true; height: 28px; width: 30px; icon: Icons.up; hint: "Earlier"; enabled: i > 0; clicked => { root.move(item.id, true); } } }
+                        VerticalLayout { alignment: center; Btn { bare: true; height: 28px; width: 30px; icon: Icons.down; hint: "Later"; enabled: i < root.items.length - 1; clicked => { root.move(item.id, false); } } }
+                        VerticalLayout { alignment: center; Btn { bare: true; height: 28px; width: 30px; icon: Icons.close; hint: "Take out of the queue"; clicked => { root.take-out(item.id); } } }
+                    }
+                }
+            }
+        }
+    }
+}

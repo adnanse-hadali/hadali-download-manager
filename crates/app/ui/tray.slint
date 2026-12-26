@@ -1,0 +1,141 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Quiet, Label, Bar, Icon, Scheme } from "theme.slint";
+import { Icons } from "icons.slint";
+
+export struct Job { id: int, name: string, percent: string, progress: float, speed: string, state: int, text: string }
+
+component Line inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+    height: 34px;
+    border-radius: 7px;
+    background: area.has-hover ? Theme.hover : transparent;
+    area := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    HorizontalLayout {
+        padding-left: 10px;
+        spacing: 11px;
+        VerticalLayout { alignment: center; Icon { source: root.icon; width: 17px; height: 17px; } }
+        Label { text: root.text; horizontal-stretch: 1; }
+    }
+}
+
+// Opens at the symbol beside the clock: downloads whose window was minimised, all together and one by one, and the usual menu below.
+export component TrayWindow inherits Window {
+    title: "HDM downloads";
+    icon: @image-url("icon.png");
+    no-frame: true;
+    always-on-top: true;
+    background: Theme.line;
+    default-font-size: 13px;
+    // 0 runs, 1 waits, 2 stopped, 3 failed
+    in property <[Job]> jobs;
+    // Something is loading, here or in a window of its own.
+    in property <bool> busy;
+    in property <float> progress;
+    in property <string> percent;
+    in property <string> speed;
+    in property <string> loaded;
+    in property <bool> can-resume;
+    callback show-main();
+    callback show-job(int);
+    callback stop-all();
+    callback resume-all();
+    callback quit();
+    callback dismiss();
+    property <int> rows: min(root.jobs.length, 5);
+    out property <length> wish: 2px + 12px + (root.rows == 0 ? 38px : 74px + root.rows * 50px) + 9px + (root.busy || root.can-resume ? 102px : 68px) + 12px;
+    width: 350px;
+    height: root.wish;
+    keys := FocusScope {
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.dismiss();
+                return accept;
+            }
+            return reject;
+        }
+        // A click anywhere else closes it, like a menu.
+        changed has-focus => { if (!self.has-focus) { root.dismiss(); } }
+        Rectangle {
+            x: 1px;
+            y: 1px;
+            width: parent.width - 2px;
+            height: parent.height - 2px;
+            background: Theme.surface;
+            VerticalLayout {
+                padding: 12px;
+                alignment: start;
+                if root.rows == 0: HorizontalLayout {
+                    height: 38px;
+                    spacing: 11px;
+                    padding-left: 6px;
+                    VerticalLayout { alignment: center; Image { source: @image-url("logo.svg"); width: 24px; height: 24px; } }
+                    Label { text: root.busy ? "No download is minimised" : "Nothing is downloading"; font-weight: 600; horizontal-stretch: 1; }
+                }
+                if root.rows > 0: VerticalLayout {
+                    height: 74px;
+                    padding-left: 6px;
+                    padding-right: 6px;
+                    spacing: 7px;
+                    HorizontalLayout {
+                        spacing: 10px;
+                        Text { text: root.percent == "" ? "…" : root.percent; color: Theme.text; font-size: 22px; font-weight: 700; horizontal-stretch: 1; }
+                        Text { text: root.speed; color: Theme.accent; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+                    }
+                    Bar { value: root.progress; height: 8px; }
+                    Quiet { text: root.loaded; }
+                }
+                if root.rows > 0: ListView {
+                    height: root.rows * 50px;
+                    for job in root.jobs: Rectangle {
+                        height: 50px;
+                        border-radius: 7px;
+                        background: spot.has-hover ? Theme.hover : transparent;
+                        accessible-role: list-item;
+                        accessible-label: job.text;
+                        accessible-action-default => { root.show-job(job.id); }
+                        spot := TouchArea { mouse-cursor: pointer; clicked => { root.show-job(job.id); } }
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 10px;
+                            spacing: 11px;
+                            VerticalLayout {
+                                alignment: center;
+                                Icon {
+                                    source: [Icons.busy, Icons.clock, Icons.pause, Icons.failed][job.state];
+                                    tint: [Theme.accent, Theme.amber, Theme.quiet, Theme.bad][job.state];
+                                    rotation-angle: job.state != 0 ? 0deg : 360deg * mod(animation-tick(), 1.1s) / 1.1s;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 6px;
+                                horizontal-stretch: 1;
+                                Text { text: job.name; color: Theme.text; font-size: 13px; overflow: elide; min-width: 40px; }
+                                Bar { value: job.progress; height: 4px; fill: [Theme.accent, Theme.amber, Theme.quiet, Theme.bad][job.state]; }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                width: 70px;
+                                Text { text: job.percent == "" ? "…" : job.percent; color: Theme.text; font-size: 13px; font-weight: 650; horizontal-alignment: right; }
+                                Quiet { text: job.speed; horizontal-alignment: right; }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout { padding-top: 4px; padding-bottom: 4px; Rectangle { height: 1px; background: Theme.line; } }
+                Line { icon: Icons.window; text: "Open HDM"; clicked => { root.show-main(); } }
+                if root.busy: Line { icon: Icons.stop-all; text: "Stop all"; clicked => { root.stop-all(); } }
+                if !root.busy && root.can-resume: Line { icon: Icons.resume-all; text: "Resume all"; clicked => { root.resume-all(); } }
+                Line { icon: Icons.close; text: "Quit"; clicked => { root.quit(); } }
+            }
+        }
+    }
+    Scheme { }
+    init => { keys.focus(); }
+}

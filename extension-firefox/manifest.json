@@ -1,0 +1,45 @@
+{
+  "manifest_version": 2,
+  "name": "Hadali Download Manager",
+  "short_name": "HDM",
+  "version": "0.6.3",
+  "description": "Hands downloads and videos to the Hadali Download Manager app on this computer.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "hdm@hadali",
+      "strict_min_version": "140.0",
+      "data_collection_permissions": {
+        "required": ["authenticationInfo", "browsingActivity", "websiteContent"]
+      }
+    }
+  },
+  "permissions": [
+    "<all_urls>",
+    "contextMenus",
+    "cookies",
+    "downloads",
+    "history",
+    "nativeMessaging",
+    "scripting",
+    "sessions",
+    "storage",
+    "tabHide",
+    "tabs",
+    "webRequest",
+    "webRequestBlocking"
+  ],
+  "background": {
+    "scripts": ["system.js", "youtube.js", "background.js"]
+  },
+  "browser_action": {
+    "default_title": "Hadali Download Manager",
+    "default_icon": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png" }
+  },
+  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "content_scripts": [
+    { "matches": ["https://www.youtube.com/*"], "js": ["page.js"], "run_at": "document_start", "world": "MAIN", "all_frames": true },
+    { "matches": ["https://www.youtube.com/*"], "js": ["button.js", "bridge.js"], "run_at": "document_start", "all_frames": true },
+    { "matches": ["http://*/*", "https://*/*"], "exclude_matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*"], "js": ["button.js", "sites.js"], "run_at": "document_idle", "all_frames": true, "match_about_blank": true },
+    { "matches": ["*://www.youtube.com/embed/*", "*://www.youtube-nocookie.com/embed/*"], "js": ["button.js", "embed.js"], "run_at": "document_idle", "all_frames": true }
+  ]
+}

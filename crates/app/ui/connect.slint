@@ -1,0 +1,80 @@
+import { Theme, Quiet, Label, Btn, Segments, Dialog, Title, Card, Icon } from "theme.slint";
+import { Icons } from "icons.slint";
+
+// `copy` is a text that has to be pasted somewhere; it gets a button.
+export struct Step { text: string, copy: string }
+
+// Shows how the extension gets into the browser.
+export component ConnectWindow inherits Dialog {
+    in property <bool> front;
+    // It has to be read while the browser is being used.
+    always-on-top: front || !connected;
+    title: "Connect your browser";
+    preferred-width: 600px;
+    in property <[string]> browsers;
+    in-out property <int> browser;
+    in property <[Step]> steps;
+    // The text of the button that leads to the other way, or nothing if there is only one.
+    in property <string> other;
+    in property <bool> connected;
+    in property <string> state;
+    callback changed-browser();
+    callback other-way();
+    callback done();
+    escape => { root.done(); }
+    property <int> copied: -1;
+    changed steps => { root.copied = -1; }
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        VerticalLayout {
+            spacing: 4px;
+            Title { text: "Connect your browser"; }
+            Quiet { text: "The extension catches downloads and shows the button on videos. Each browser needs it once."; wrap: word-wrap; }
+        }
+        if root.browsers.length > 1: Segments { model: root.browsers; current <=> root.browser; selected => { root.changed-browser(); } }
+        Card {
+            VerticalLayout {
+                padding: 16px;
+                spacing: 14px;
+                for step[i] in root.steps: HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        Rectangle {
+                            width: 24px;
+                            height: 24px;
+                            border-radius: 12px;
+                            background: Theme.track;
+                            Label { text: i + 1; font-weight: 650; horizontal-alignment: center; vertical-alignment: center; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 6px;
+                        Text { text: step.text; color: Theme.text; wrap: word-wrap; min-height: 24px; vertical-alignment: center; }
+                        if step.copy != "": HorizontalLayout {
+                            spacing: 8px;
+                            Quiet { text: step.copy; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; min-width: 40px; }
+                            Btn {
+                                text: root.copied == i ? "Copied" : "Copy";
+                                icon: root.copied == i ? Icons.check : Icons.links;
+                                clicked => { clip.text = step.copy; clip.select-all(); clip.copy(); root.copied = i; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 8px;
+            VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: root.connected ? Theme.good : Theme.amber; } }
+            Quiet { text: root.state; overflow: elide; vertical-alignment: center; horizontal-stretch: 1; min-width: 20px; }
+            if root.other != "": Btn { text: root.other; bare: true; clicked => { root.other-way(); } }
+            Btn { text: root.connected ? "Done" : "Close"; primary: root.connected; clicked => { root.done(); } }
+        }
+    }
+    // Only a way to the clipboard.
+    clip := TextInput { width: 0px; height: 0px; visible: false; }
+}

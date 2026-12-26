@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Hadali Download Manager
+GenericName=Download Manager
+Comment=Fast downloads, videos and YouTube playlists
+Exec=hdm
+Icon=hadali.hdm
+Categories=Network;FileTransfer;
+Keywords=hdm;download;video;youtube;playlist;
+StartupNotify=true
+StartupWMClass=hadali.hdm

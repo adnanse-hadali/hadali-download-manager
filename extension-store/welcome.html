@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Hadali Download Manager</title>
+<style>
+  :root { color-scheme: light dark; --back: #f4f6fb; --card: #fff; --text: #1b2333; --soft: #566078; --line: #d9deea; --blue: #2a54ee }
+  @media (prefers-color-scheme: dark) { :root { --back: #14171f; --card: #1d212c; --text: #eceff7; --soft: #a5aec3; --line: #333a4a; --blue: #7d98ff } }
+  body { margin: 0; background: var(--back); color: var(--text); font: 16px/1.55 system-ui, "Segoe UI", sans-serif }
+  main { max-width: 640px; margin: 0 auto; padding: 48px 20px }
+  header { display: flex; align-items: center; gap: 16px } header img { width: 56px; height: 56px } h1 { font-size: 26px; margin: 0 }
+  h2 { font-size: 18px; margin: 28px 0 6px } p, ul { margin: 6px 0 } ul { padding-left: 20px } .soft { color: var(--soft) }
+  #state { margin: 24px 0; padding: 14px 18px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; display: flex; align-items: center; gap: 12px }
+  #state i { flex: none; width: 12px; height: 12px; border-radius: 50%; background: #9aa3b8 } #state.yes i { background: #1f9d55 } #state.no i { background: #e08a00 }
+  button { margin-left: auto; font: inherit; color: var(--blue); background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 14px; cursor: pointer; white-space: nowrap }
+</style>
+<main>
+  <header><img src="icons/128.png" alt=""><h1>Hadali Download Manager</h1></header>
+  <div id="state" role="status"><i></i><span>Looking for the HDM app…</span><button type="button" hidden>Look again</button></div>
+  <p>This extension hands downloads to the HDM app on this computer. Without the app it does nothing, and the browser downloads as usual.</p>
+  <h2>How it works</h2>
+  <ul>
+    <li>Start a download as always. HDM asks whether to load it now, put it into a queue or cancel it.</li>
+    <li>A video on a page gets a small “Download this video” button. The ✕ closes it.</li>
+    <li>Right-click a link, picture, video or sound and choose “Download with HDM”.</li>
+  </ul>
+  <p class="soft">Copy-protected videos cannot be saved. YouTube is not supported by this extension. Please download only what you are allowed to.</p>
+  <h2>What it passes on</h2>
+  <p>For a download or a video that you choose, the app gets its address, its name, the address of the page and the cookies that belong to it, because files behind a sign-in cannot
+    be loaded without them. This goes to the HDM app on this computer and nowhere else. Nothing is collected and nothing is sent to the developer.</p>
+</main>
+<script src="welcome.js"></script>
+</html>

@@ -1,0 +1,116 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Quiet, Label, Btn, Field, Icon, Num, Pick, Check, Dialog, Title } from "theme.slint";
+import { Icons } from "icons.slint";
+
+export struct Entry { number: string, checked: bool, title: string, length: string, info: string, size: string, qualities: [string], quality: int, error: string }
+
+export component PlaylistWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "YouTube playlist";
+    preferred-width: 1000px;
+    preferred-height: 660px;
+    min-width: 820px;
+    min-height: 500px;
+    in-out property <string> url;
+    in property <string> name;
+    in property <string> message;
+    in property <bool> bad;
+    in property <bool> busy;
+    in property <[Entry]> entries;
+    in-out property <int> form: 0;
+    in-out property <int> quality: 0;
+    in-out property <int> at-once: 2;
+    in-out property <bool> numbers: true;
+    in-out property <string> folder;
+    // First "New queue with this name", then the ones that exist.
+    in property <[string]> queues;
+    in-out property <int> queue;
+    in property <string> total;
+    in property <int> picked;
+    callback fetch();
+    callback check(int);
+    callback check-all(bool);
+    callback choose(int, int);
+    callback choose-all();
+    callback start(bool);
+    callback browse();
+    callback hide-it();
+    escape => { root.hide-it(); }
+    VerticalLayout {
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 8px;
+                field := Field { text <=> root.url; icon: Icons.playlist; placeholder: "Paste the address of a YouTube playlist"; accepted => { root.fetch(); } }
+                Btn { text: root.busy ? "Reading…" : "Get videos"; primary: root.entries.length == 0; enabled: !root.busy && root.url != ""; clicked => { root.fetch(); } }
+            }
+            if root.name != "": Title { text: root.name; overflow: elide; }
+            if root.message != "": Text { text: root.message; color: root.bad ? Theme.bad : Theme.quiet; font-size: 12px; wrap: word-wrap; }
+            HorizontalLayout {
+                spacing: 10px;
+                Pick { width: 250px; model: ["Best quality (MKV)", "MP4 for every device (to 1080p)", "Sound only (M4A)"]; current <=> root.form; selected => { root.choose-all(); } }
+                Pick { width: 160px; enabled: root.form != 2; model: ["Best available", "2160p (4K)", "1440p", "1080p", "720p", "480p", "360p", "240p", "144p"]; current <=> root.quality; selected => { root.choose-all(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Btn { text: "Select all"; bare: true; enabled: root.entries.length > 0; clicked => { root.check-all(true); } }
+                Btn { text: "Select none"; bare: true; enabled: root.entries.length > 0; clicked => { root.check-all(false); } }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        Rectangle {
+            vertical-stretch: 1;
+            background: Theme.surface;
+            ListView {
+                for entry[i] in root.entries: Rectangle {
+                    height: 50px;
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 22px;
+                        spacing: 12px;
+                        VerticalLayout { alignment: center; Check { width: 18px; own: false; checked: entry.checked; enabled: entry.error == ""; toggled => { root.check(i); } } }
+                        Quiet { text: entry.number; width: 28px; horizontal-alignment: right; vertical-alignment: center; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            Text { text: entry.title; color: Theme.text; font-weight: 500; overflow: elide; min-width: 120px; }
+                            Text { text: entry.error != "" ? entry.error : entry.info; color: entry.error != "" ? Theme.bad : Theme.quiet; font-size: 12px; overflow: elide; min-width: 120px; }
+                        }
+                        Quiet { text: entry.length; width: 56px; horizontal-alignment: right; vertical-alignment: center; }
+                        VerticalLayout {
+                            width: 126px;
+                            alignment: center;
+                            if entry.qualities.length > 0 && root.form != 2: Pick { min-width: 126px; model: entry.qualities; own: false; current: entry.quality; picked(n) => { root.choose(i, n); } }
+                        }
+                        Label { text: entry.size; width: 132px; horizontal-alignment: right; font-weight: 600; }
+                    }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; opacity: 0.6; }
+                }
+            }
+        }
+        Rectangle { height: 1px; background: Theme.line; }
+        VerticalLayout {
+            padding: 18px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 10px;
+                Label { text: "Folder"; }
+                Field { text <=> root.folder; }
+                Btn { icon: Icons.folder; hint: "Choose a folder"; clicked => { root.browse(); } }
+                Check { text: "Number the files"; width: 142px; checked <=> root.numbers; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Label { text: "Queue"; }
+                Pick { width: 270px; model: root.queues; current <=> root.queue; }
+                if root.queue == 0: Label { text: "At once"; }
+                if root.queue == 0: Num { value <=> root.at-once; minimum: 1; maximum: 4; }
+                Quiet { text: root.total; horizontal-stretch: 1; vertical-alignment: center; horizontal-alignment: right; }
+                Btn { text: "Only add"; enabled: root.picked > 0; clicked => { root.start(false); } }
+                Btn { text: root.picked == 1 ? "Download 1 video" : "Download " + root.picked + " videos"; icon: Icons.active; primary: true; enabled: root.picked > 0; clicked => { root.start(true); } }
+            }
+        }
+    }
+    init => { field.focus-it(); }
+}

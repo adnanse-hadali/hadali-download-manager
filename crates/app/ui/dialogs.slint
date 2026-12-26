@@ -1,0 +1,413 @@
+import { ListView } from "std-widgets.slint";
+import { Theme, Hint, Quiet, Label, Trouble, Calm, Bar, Btn, Field, Icon, Kind, Check, Num, Pick, Segments, Part, Parts, Dialog, Card, Title } from "theme.slint";
+import { Icons } from "icons.slint";
+
+// `front` in each window: set for a moment when it opens, so that it appears in front of the browser.
+
+export component AddWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Add link";
+    preferred-width: 580px;
+    in-out property <string> url;
+    in property <string> error;
+    callback cancel();
+    escape => { root.cancel(); }
+    callback accept();
+    public function paste() { field.paste(); field.select-all(); }
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        VerticalLayout {
+            spacing: 4px;
+            Title { text: "Add a link"; }
+            Quiet { text: "The address of a file, a YouTube video or a YouTube playlist."; }
+        }
+        field := Field { text <=> root.url; icon: Icons.link; placeholder: "https://…"; accepted => { root.accept(); } }
+        if root.error != "": Trouble { text: root.error; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Btn { text: "Cancel"; clicked => { root.cancel(); } }
+            Btn { text: "Continue"; primary: true; enabled: root.url != ""; clicked => { root.accept(); } }
+        }
+    }
+    init => { field.focus-it(); }
+}
+
+export struct Choice { label: string, detail: string, size: string }
+
+// Before every download: what it is, where it goes, and now or later.
+export component StartWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: root.video ? "Download video" : "Download file";
+    preferred-width: 620px;
+    in property <bool> video;
+    in property <int> kind;
+    in property <string> heading;
+    in property <string> source;
+    in-out property <string> name;
+    in-out property <string> folder;
+    in property <string> size;
+    in property <string> status;
+    in property <float> progress;
+    in property <bool> loading;
+    in property <string> sound;
+    in property <[Choice]> choices;
+    // The longest list of all forms, so that the window keeps its size.
+    in property <int> lines;
+    in-out property <int> chosen: 0;
+    in-out property <int> form: 0;
+    in property <[string]> forms;
+    // Which of the forms has no picture.
+    in property <int> sound-form: 2;
+    in property <string> error;
+    in property <string> note;
+    in property <bool> ready: true;
+    property <bool> can-go: root.ready && (!root.video || root.form == root.sound-form || root.choices.length > 0);
+    callback cancel();
+    escape => { root.cancel(); }
+    callback go();
+    callback later();
+    callback browse();
+    callback changed-form();
+    // Another quality was chosen.
+    callback picked();
+    callback renamed();
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 14px;
+            VerticalLayout { alignment: start; Kind { kind: root.kind; size: 46px; } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: 4px;
+                Title { text: root.heading; wrap: word-wrap; }
+                Quiet { text: root.source; overflow: elide; }
+            }
+        }
+        if root.error != "": Trouble { text: root.error; }
+        if root.note != "": Calm { text: root.note; }
+        if root.video && root.ready: VerticalLayout {
+            spacing: 8px;
+            Segments { model: root.forms; current <=> root.form; selected => { root.changed-form(); } }
+            Card {
+                height: clamp(root.lines, 2, 6) * 36px + 10px;
+                if root.form == root.sound-form || root.choices.length == 0: VerticalLayout {
+                    alignment: center;
+                    spacing: 4px;
+                    Label { text: root.form == root.sound-form ? "Only the sound is saved" : "This video has no MP4 version"; font-weight: 600; horizontal-alignment: center; }
+                    Quiet { text: root.form == root.sound-form ? root.size : "Please choose “Best quality”."; horizontal-alignment: center; }
+                }
+                if root.form != root.sound-form: ListView {
+                    x: 5px;
+                    y: 5px;
+                    width: parent.width - 10px;
+                    height: parent.height - 10px;
+                    for choice[i] in root.choices: Rectangle {
+                        height: 36px;
+                        border-radius: 8px;
+                        background: i == root.chosen ? Theme.chosen : touch.has-hover ? Theme.hover : transparent;
+                        accessible-role: radio-button;
+                        accessible-label: choice.label;
+                        accessible-checked: i == root.chosen;
+                        accessible-action-default => { root.chosen = i; root.picked(); }
+                        touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.chosen = i; root.picked(); }
+                            double-clicked => { root.chosen = i; root.picked(); root.go(); }
+                        }
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 14px;
+                            spacing: 12px;
+                            Label { text: choice.label; width: 86px; font-weight: 600; color: i == root.chosen ? Theme.accent : Theme.text; }
+                            Quiet { text: choice.detail; horizontal-stretch: 1; vertical-alignment: center; }
+                            Label { text: choice.size; }
+                        }
+                    }
+                }
+            }
+            if root.sound != "": Quiet { text: root.sound; }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Label { text: "Name"; width: 52px; }
+            Field { text <=> root.name; edited => { root.renamed(); } accepted => { if (root.can-go) { root.go(); } } }
+        }
+        HorizontalLayout {
+            spacing: 12px;
+            Label { text: "Folder"; width: 52px; }
+            Field { text <=> root.folder; }
+            Btn { icon: Icons.folder; hint: "Choose a folder"; clicked => { root.browse(); } }
+        }
+        if !root.video: HorizontalLayout {
+            spacing: 12px;
+            Label { text: "Size"; width: 52px; }
+            Label { text: root.size; font-weight: 600; }
+            if root.loading: VerticalLayout { alignment: center; horizontal-stretch: 1; Bar { value: root.progress; } }
+            Quiet { text: root.status; vertical-alignment: center; }
+        }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 8px;
+            Btn { text: "Download later"; icon: Icons.clock; enabled: root.can-go; clicked => { root.later(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Btn { text: "Cancel"; clicked => { root.cancel(); } }
+            Btn { text: "Download now"; icon: Icons.active; primary: true; enabled: root.can-go; clicked => { root.go(); } }
+        }
+    }
+}
+
+export component LaterWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Download later";
+    preferred-width: 460px;
+    min-height: 262px;
+    in property <[string]> queues;
+    in-out property <int> chosen;
+    in-out property <string> new-name;
+    in-out property <bool> run;
+    in-out property <bool> never-ask;
+    property <bool> adding;
+    callback cancel();
+    escape => { root.cancel(); }
+    callback accept();
+    callback add();
+    public function added() { root.adding = false; root.new-name = ""; }
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        Title { text: "Add to a queue"; }
+        if !root.adding: HorizontalLayout {
+            spacing: 8px;
+            Pick { model: root.queues; current <=> root.chosen; }
+            Btn { icon: Icons.plus; hint: "New queue"; clicked => { root.adding = true; } }
+        }
+        if root.adding: HorizontalLayout {
+            spacing: 8px;
+            name := Field { placeholder: "Name of the new queue"; text <=> root.new-name; accepted => { root.add(); } init => { self.focus-it(); } }
+            Btn { text: "Create"; enabled: root.new-name != ""; clicked => { root.add(); } }
+            Btn { icon: Icons.close; bare: true; hint: "Back to the list"; clicked => { root.added(); } }
+        }
+        Check { text: "Start this queue now"; checked <=> root.run; }
+        Check { text: "Don't ask again, always use this queue"; checked <=> root.never-ask; }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Btn { text: "Back"; clicked => { root.cancel(); } }
+            Btn { text: "OK"; primary: true; enabled: !root.adding; clicked => { root.accept(); } }
+        }
+    }
+}
+
+component Fact inherits VerticalLayout {
+    in property <string> name;
+    in property <string> value;
+    horizontal-stretch: 1;
+    spacing: 2px;
+    Quiet { text: root.name; }
+    Label { text: root.value == "" ? "–" : root.value; font-weight: 600; overflow: elide; min-width: 60px; }
+}
+
+export struct Piece { number: string, loaded: string, state: string, share: float, busy: bool }
+
+export component ProgressWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: root.percent != "" ? root.percent + "  " + root.name : root.name;
+    preferred-width: 640px;
+    in property <string> name;
+    in property <int> kind;
+    in property <string> source;
+    in property <string> percent;
+    in property <float> progress;
+    in property <string> size;
+    in property <string> loaded;
+    in property <string> speed;
+    in property <string> left;
+    in property <string> taken;
+    in property <string> average;
+    in property <string> connections;
+    in property <string> resumable;
+    in property <string> status;
+    in property <string> error;
+    in property <string> note;
+    // As in the list: 1 waits, 2 runs, 3 stopped, 4 finished, 5 failed
+    in property <int> phase;
+    in property <[Part]> parts;
+    in property <[Piece]> pieces;
+    in-out property <bool> details;
+    in-out property <bool> limited;
+    in-out property <int> limit: 1000;
+    in-out property <bool> show-done;
+    callback cancel();
+    callback hide-it();
+    escape => { root.hide-it(); }
+    // Where a program is not told that its window was minimised, it gets a button for that.
+    in property <bool> tray-button;
+    in property <bool> tray;
+    callback to-tray();
+    callback toggle();
+    callback changed-limit();
+    callback changed-done();
+    callback open();
+    callback open-folder();
+    // The details came or went: the window follows.
+    callback fit();
+    out property <length> wish: content.preferred-height;
+    content := VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 14px;
+            Kind { kind: root.kind; size: 46px; }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Title { text: root.name; overflow: elide; font-size: 15px; min-width: 100px; }
+                Quiet { text: root.source; overflow: elide; }
+            }
+        }
+        VerticalLayout {
+            spacing: 8px;
+            HorizontalLayout {
+                Text { text: root.percent == "" ? "…" : root.percent; color: Theme.text; font-size: 26px; font-weight: 700; horizontal-stretch: 1; }
+                Text { text: root.phase == 2 ? root.speed : ""; color: Theme.accent; font-size: 20px; font-weight: 700; vertical-alignment: bottom; }
+            }
+            Parts { parts: root.parts; }
+        }
+        if root.error != "": Trouble { text: root.error; }
+        if root.note != "": Calm { text: root.note; }
+        GridLayout {
+            spacing: 14px;
+            Row {
+                Fact { name: "Status"; value: root.status; }
+                Fact { name: "Downloaded"; value: root.loaded; }
+                Fact { name: "File size"; value: root.size; }
+                Fact { name: "Connections"; value: root.connections; }
+            }
+            Row {
+                Fact { name: "Time left"; value: root.left; }
+                Fact { name: "Time taken"; value: root.taken; }
+                Fact { name: "Average speed"; value: root.average; }
+                Fact { name: "Can be paused"; value: root.resumable; }
+            }
+        }
+        if root.details: Card {
+            height: 168px;
+            ListView {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 16px;
+                height: parent.height - 16px;
+                for piece in root.pieces: HorizontalLayout {
+                    height: 26px;
+                    padding-left: 6px;
+                    padding-right: 10px;
+                    spacing: 12px;
+                    Quiet { text: piece.number; width: 26px; horizontal-alignment: right; vertical-alignment: center; }
+                    VerticalLayout { alignment: center; horizontal-stretch: 1; Bar { value: piece.share; fill: piece.busy ? Theme.accent : piece.share >= 1 ? Theme.good : Theme.quiet; } }
+                    Quiet { text: piece.loaded; width: 150px; horizontal-alignment: right; vertical-alignment: center; }
+                    Quiet { text: piece.state; width: 76px; vertical-alignment: center; color: piece.busy ? Theme.accent : Theme.quiet; }
+                }
+            }
+        }
+        if root.details: HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout { alignment: center; horizontal-stretch: 1; Check { text: "Limit the speed of this download"; checked <=> root.limited; toggled => { root.changed-limit(); } } }
+            Num { value <=> root.limit; unit: "KB/s"; minimum: 20; maximum: 1000000; step: 100; enabled: root.limited; edited => { root.changed-limit(); } }
+        }
+        if root.details: Check { text: "Show a window when a download is finished"; checked <=> root.show-done; toggled => { root.changed-done(); } }
+        Rectangle { vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 8px;
+            Btn { text: root.details ? "Fewer details" : "More details"; icon: root.details ? Icons.up : Icons.down; bare: true; clicked => { root.details = !root.details; root.fit(); } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.tray-button && root.phase != 4: Btn { icon: Icons.minus; hint: root.tray ? "Put this window into the menu at the clock" : "Minimise this window"; clicked => { Hint.text = ""; root.to-tray(); } }
+            if root.phase == 4: Btn { text: "Open folder"; icon: Icons.folder; clicked => { root.open-folder(); } }
+            if root.phase == 4: Btn { text: "Open"; icon: Icons.open; primary: true; clicked => { root.open(); } }
+            if root.phase != 4: Btn { text: "Cancel"; icon: Icons.close; hint: "Stops the download and closes this window. It stays in the list."; clicked => { root.cancel(); } }
+            if root.phase != 4: Btn { text: root.phase == 2 ? "Pause" : root.phase == 5 ? "Try again" : "Resume"; icon: root.phase == 2 ? Icons.pause : Icons.play; primary: true; min-width: 112px; clicked => { root.toggle(); } }
+        }
+    }
+}
+
+export component DoneWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Download finished";
+    preferred-width: 520px;
+    in property <string> name;
+    in property <int> kind;
+    in property <string> info;
+    in-out property <string> folder;
+    in-out property <bool> never;
+    in property <string> error;
+    callback cancel();
+    escape => { root.cancel(); }
+    callback open();
+    callback open-folder();
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        HorizontalLayout {
+            spacing: 14px;
+            Rectangle {
+                width: 46px;
+                Kind { kind: root.kind; size: 46px; }
+                Rectangle { x: 28px; y: 28px; width: 22px; height: 22px; border-radius: 11px; background: Theme.good; Icon { source: Icons.check; tint: Theme.dark ? #0c0f15 : #ffffff; width: 14px; height: 14px; } }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 4px;
+                horizontal-stretch: 1;
+                Title { text: root.name; font-size: 15px; wrap: word-wrap; }
+                Quiet { text: root.info; }
+            }
+        }
+        Quiet { text: "Saved in " + root.folder; wrap: word-wrap; }
+        if root.error != "": Trouble { text: root.error; }
+        HorizontalLayout {
+            spacing: 8px;
+            Check { text: "Don't show this again"; checked <=> root.never; }
+            Rectangle { horizontal-stretch: 1; }
+            Btn { text: "Close"; clicked => { root.cancel(); } }
+            Btn { text: "Open folder"; icon: Icons.folder; clicked => { root.open-folder(); } }
+            Btn { text: "Open"; icon: Icons.open; primary: true; clicked => { root.open(); } }
+        }
+    }
+}
+
+export component RemoveWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Remove";
+    preferred-width: 470px;
+    in property <string> question;
+    in property <bool> finished;
+    in property <bool> unfinished;
+    in-out property <bool> delete-file: false;
+    callback cancel();
+    escape => { root.cancel(); }
+    callback accept();
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        Title { text: root.question; font-size: 15px; wrap: word-wrap; }
+        if root.finished: Check { text: "Also delete the finished files from the disk"; checked <=> root.delete-file; }
+        if root.unfinished: Quiet { text: "What is already loaded of an unfinished download will be deleted."; wrap: word-wrap; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: 8px;
+            Btn { text: "Cancel"; clicked => { root.cancel(); } }
+            Btn { text: root.delete-file ? "Remove and delete files" : "Remove"; icon: Icons.remove; primary: true; clicked => { root.accept(); } }
+        }
+    }
+}

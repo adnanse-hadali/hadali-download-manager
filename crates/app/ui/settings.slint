@@ -1,0 +1,203 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, Quiet, Label, Btn, Field, Icon, Num, Pick, Switch, Segments, Dialog, Card, Title } from "theme.slint";
+import { Icons } from "icons.slint";
+
+component Setting inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> more;
+    spacing: 16px;
+    VerticalLayout {
+        alignment: center;
+        spacing: 2px;
+        horizontal-stretch: 1;
+        Label { text: root.text; }
+        if root.more != "": Quiet { text: root.more; wrap: word-wrap; }
+    }
+    @children
+}
+
+component Group inherits VerticalLayout {
+    in property <string> title;
+    spacing: 8px;
+    alignment: start;
+    if root.title != "": Label { text: root.title; font-weight: 650; font-size: 14px; }
+    Card {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            @children
+        }
+    }
+}
+
+export component SettingsWindow inherits Dialog {
+    in property <bool> front;
+    always-on-top: front;
+    title: "Settings";
+    preferred-width: 820px;
+    preferred-height: 610px;
+    min-width: 720px;
+    min-height: 480px;
+    in-out property <int> page;
+    in-out property <string> folder;
+    in-out property <bool> categories;
+    in-out property <int> connections: 8;
+    in-out property <int> files: 4;
+    in-out property <int> videos: 3;
+    in-out property <int> players: 3;
+    in-out property <int> limit: 0;
+    in-out property <bool> ask: true;
+    in-out property <int> without-asking;
+    in-out property <bool> preload: true;
+    in-out property <bool> ask-queue: true;
+    in-out property <int> later-queue;
+    in property <[string]> queues;
+    in-out property <bool> show-progress: true;
+    in-out property <bool> show-done: true;
+    in-out property <bool> show-in-queue;
+    in-out property <bool> catch: true;
+    in-out property <string> skip;
+    in-out property <int> min-size;
+    in-out property <bool> button-player: true;
+    in-out property <bool> button-sites;
+    in-out property <bool> button-preview: true;
+    in property <string> browsers;
+    in-out property <int> buttons;
+    in-out property <int> colours;
+    in property <string> version;
+    callback cancel();
+    escape => { root.cancel(); }
+    callback browse();
+    callback connect();
+    callback changed-look();
+    callback save();
+    callback quit();
+    HorizontalLayout {
+        Rectangle {
+            width: 190px;
+            background: Theme.side;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 2px;
+                alignment: start;
+                for section[i] in [
+                    { name: "Downloads", icon: Icons.active },
+                    { name: "Download windows", icon: Icons.window },
+                    { name: "Browser", icon: Icons.browser },
+                    { name: "Look", icon: Icons.look },
+                    { name: "About", icon: Icons.info },
+                ]: Rectangle {
+                    height: 38px;
+                    border-radius: 8px;
+                    background: i == root.page ? Theme.chosen : spot.has-hover ? Theme.hover : transparent;
+                    accessible-role: tab;
+                    accessible-label: section.name;
+                    accessible-item-selected: i == root.page;
+                    accessible-action-default => { root.page = i; }
+                    spot := TouchArea { mouse-cursor: pointer; clicked => { root.page = i; } }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        spacing: 10px;
+                        VerticalLayout { alignment: center; Icon { source: section.icon; tint: i == root.page ? Theme.accent : Theme.quiet; } }
+                        Label { text: section.name; font-weight: i == root.page ? 600 : 400; horizontal-stretch: 1; }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            ScrollView {
+                vertical-stretch: 1;
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 18px;
+                    alignment: start;
+                    if root.page == 0: Group {
+                        title: "Where files go";
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Field { text <=> root.folder; }
+                            Btn { text: "Browse…"; icon: Icons.folder; clicked => { root.browse(); } }
+                        }
+                        Switch { text: "Sort into folders"; more: "Videos, Music, Pictures, Documents, Archives, Programs"; checked <=> root.categories; }
+                    }
+                    if root.page == 0: Group {
+                        title: "Speed";
+                        Setting { text: "Connections per file"; more: "8 is right for most servers."; Num { value <=> root.connections; minimum: 1; maximum: 32; } }
+                        Setting { text: "Players per video"; more: "Several invisible players share one YouTube video. More need more memory."; Num { value <=> root.players; minimum: 1; maximum: 4; } }
+                        Setting { text: "Speed limit for everything"; more: "0 = as fast as possible"; Num { value <=> root.limit; unit: "KB/s"; maximum: 1000000; step: 250; } }
+                    }
+                    if root.page == 0: Group {
+                        title: "At the same time";
+                        Setting { text: "Files outside queues"; more: "Counts when many are resumed together. Each queue has its own number."; Num { value <=> root.files; minimum: 1; maximum: 16; } }
+                        Setting { text: "YouTube videos in total"; Num { value <=> root.videos; minimum: 1; maximum: 4; } }
+                    }
+                    if root.page == 1: Group {
+                        title: "Before a download";
+                        Switch { text: "Show the start window"; more: "With name, folder, “Download now” and “Download later”"; checked <=> root.ask; }
+                        if !root.ask: Setting { text: "Without the window"; Segments { width: 300px; model: ["Download at once", "Only add to queue"]; current <=> root.without-asking; } }
+                        if root.ask: Switch { text: "Start loading while the window is open"; more: "The download is further along when you press “Download now”."; checked <=> root.preload; }
+                    }
+                    if root.page == 1: Group {
+                        title: "Download later";
+                        Switch { text: "Ask for the queue"; checked <=> root.ask-queue; }
+                        if !root.ask-queue: Setting { text: "Always use"; Pick { width: 220px; model: root.queues; current <=> root.later-queue; } }
+                    }
+                    if root.page == 1: Group {
+                        title: "During and after a download";
+                        Switch { text: "Show a window with the progress"; checked <=> root.show-progress; }
+                        Switch { text: "Show a window when it is finished"; checked <=> root.show-done; }
+                        Switch { text: "Also for downloads that a queue starts"; checked <=> root.show-in-queue; enabled: root.show-progress || root.show-done; }
+                    }
+                    if root.page == 2: Group {
+                        title: "Ordinary downloads";
+                        Switch { text: "Take over downloads from the browser"; checked <=> root.catch; }
+                        Setting { text: "Leave to the browser"; more: "File endings, separated by commas"; Field { width: 240px; text <=> root.skip; placeholder: "torrent, crx"; enabled: root.catch; } }
+                        Setting { text: "Only files larger than"; more: "0 = all"; Num { value <=> root.min-size; unit: "KB"; maximum: 1000000; step: 100; enabled: root.catch; } }
+                    }
+                    if root.page == 2: Group {
+                        title: "Download buttons on videos";
+                        Switch { text: "On the open YouTube video"; checked <=> root.button-player; }
+                        Switch { text: "On YouTube previews, while the mouse is over them"; more: "Home page, search, channels and playlists"; checked <=> root.button-preview; }
+                        Switch { text: "On videos of all other websites"; more: "Copy-protected and live videos cannot be saved."; checked <=> root.button-sites; }
+                    }
+                    if root.page == 2: Group {
+                        title: "Connection";
+                        Text { text: root.browsers; color: Theme.quiet; font-size: 12px; wrap: word-wrap; }
+                        HorizontalLayout {
+                            alignment: start;
+                            spacing: 8px;
+                            Btn { text: "Connect a browser…"; icon: Icons.link; clicked => { root.connect(); } }
+                        }
+                    }
+                    if root.page == 3: Group {
+                        title: "Buttons of the main window";
+                        Segments { model: ["Icons and names", "Icons only", "Names only"]; current <=> root.buttons; selected => { root.changed-look(); } }
+                    }
+                    if root.page == 3: Group {
+                        title: "Colours";
+                        Segments { model: ["Like the system", "Light", "Dark"]; current <=> root.colours; selected => { root.changed-look(); } }
+                    }
+                    if root.page == 4: VerticalLayout {
+                        spacing: 12px;
+                        padding-top: 30px;
+                        HorizontalLayout { alignment: center; Image { source: @image-url("logo.svg"); width: 104px; height: 104px; } }
+                        Text { text: "Hadali Download Manager"; color: Theme.text; font-size: 22px; font-weight: 700; horizontal-alignment: center; }
+                        Quiet { text: "Version " + root.version; horizontal-alignment: center; font-size: 13px; }
+                        Quiet { text: "Files with many connections, YouTube videos and whole playlists,\nthe same on Linux and Windows. Made with Rust, Slint and FFmpeg."; horizontal-alignment: center; font-size: 13px; wrap: word-wrap; }
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding: 14px;
+                padding-left: 20px;
+                padding-right: 20px;
+                spacing: 8px;
+                Btn { text: "Quit HDM"; bare: true; hint: "Ends the app. Running downloads go on at the next start."; clicked => { root.quit(); } }
+                Rectangle { horizontal-stretch: 1; }
+                Btn { text: "Cancel"; clicked => { root.cancel(); } }
+                Btn { text: "Save"; primary: true; min-width: 84px; clicked => { root.save(); } }
+            }
+        }
+    }
+}
