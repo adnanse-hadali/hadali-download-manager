@@ -99,7 +99,9 @@ impl App {
         let start = Instant::now();
         loop {
             let item = self.core.item(id).unwrap_or_else(|| panic!("item {id} is gone")).0;
-            if test(&item) {
+            // Done: the file is there. Finished: HDM has also cleaned up, which takes a moment on a slow disk.
+            let cleaned = || self.events.lock().unwrap().iter().any(|e| matches!(e, Event::Finished(i) if *i == id));
+            if test(&item) && (item.phase != Phase::Done || cleaned()) {
                 return item;
             }
             assert!(start.elapsed() < Duration::from_secs(20), "waiting for {what}: {item:?}");

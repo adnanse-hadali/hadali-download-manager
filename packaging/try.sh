@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."; VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.tom
 inside() { "$1" run --rm --security-opt label=disable -e VERSION="$VERSION" -e DEBIAN_FRONTEND=noninteractive -v "$PWD:/hdm:ro" -w /hdm "$2" sh -ec "$3"; }
 case $2 in
   fedora) inside "$1" registry.fedoraproject.org/fedora:45 '
-    dnf install -y -q "dist/hadali-download-manager-$VERSION-1.x86_64.rpm" python3 xorg-x11-server-Xvfb libxkbcommon-x11 libX11-xcb libXcursor libXi libXrandr >/dev/null
+    dnf install -y -q --setopt=install_weak_deps=False "dist/hadali-download-manager-$VERSION-1.x86_64.rpm" python3 xorg-x11-server-Xvfb libxkbcommon-x11 libX11-xcb libXcursor libXi libXrandr >/dev/null
     rpm -V hadali-download-manager
     xvfb-run -a python3 -I packaging/try.py /usr/bin/hdm /usr/share/hdm/hdm.crx /usr/share/hdm/extension/manifest.json /usr/share/hdm/firefox/hdm-firefox.xpi /usr/share/chromium/extensions/*.json
     dnf remove -y -q hadali-download-manager >/dev/null; [ ! -e /usr/bin/hdm ]; [ ! -e /usr/share/hdm ]' ;;

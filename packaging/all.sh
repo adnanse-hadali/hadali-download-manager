@@ -17,7 +17,7 @@ inside "$DEBIAN" '
   rustup -q toolchain install "$RUST" --profile minimal --target x86_64-pc-windows-gnu; rustup -q default "$RUST"
   packaging/build.sh ffmpeg'
 inside "$FEDORA" '
-  dnf install -y -q rpm-build desktop-file-utils >/dev/null
+  dnf install -y -q --setopt=install_weak_deps=False rpm-build desktop-file-utils >/dev/null
   packaging/rpm.sh
   chown -R --reference=Cargo.toml .'
 cp "$W"/dist/*.* "$W"/dist/SHA256SUMS dist/
