@@ -1,0 +1,54 @@
+# Builds and tests HDM on GitHub's own machines: every change on main and every pull request.
+# It only reads the code: no keys, no passwords, no right to change anything here.
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_PROFILE_DEV_DEBUG: 0
+
+jobs:
+  linux:
+    name: Linux, all tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends build-essential pkg-config cmake ffmpeg libfontconfig-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libssl-dev
+          rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Extension
+        run: |
+          for f in extension/*.js extension-store/*.js extension-firefox/*.js; do [ ! -e "$f" ] || node --check "$f"; done
+          for f in extension*/manifest.json; do node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' "$f"; done
+      - name: Build
+        run: cargo build --locked --workspace
+      - name: Tests
+        run: cargo test --locked --workspace
+
+  windows:
+    name: Windows, builds
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends build-essential pkg-config cmake gcc-mingw-w64-x86-64 g++-mingw-w64-x86-64
+          rustup toolchain install stable --profile minimal --target x86_64-pc-windows-gnu && rustup default stable
+      - name: Build
+        run: cargo build --locked -p hdm --target x86_64-pc-windows-gnu
