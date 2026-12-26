@@ -152,15 +152,17 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let runtime = tokio::runtime::Runtime::new().expect("runtime");
     if args.iter().any(|a| a.starts_with("chrome-extension://") || a == browsers::FIREFOX) {
-        runtime.block_on(link::relay(&data_dir(), browsers::caller(), || {
+        let start = |_apart: u32| {
             let mut command = std::process::Command::new(std::env::current_exe()?);
             command.arg("--hidden").stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
             #[cfg(windows)]
-            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0100_0008); // on its own, not a part of the browser
+            std::os::windows::process::CommandExt::creation_flags(&mut command, 0x8 | _apart);
             #[cfg(unix)]
             std::os::unix::process::CommandExt::process_group(&mut command, 0);
             command.spawn().map(drop)
-        }));
+        };
+        // On its own, not a part of the browser. Where Windows forbids that, it starts all the same and may end with the browser.
+        runtime.block_on(link::relay(&data_dir(), browsers::caller(), || start(0x0100_0000).or_else(|_| start(0))));
     }
     // Tells the browsers where the program is. At each start, because browsers and the program can move in and out.
     if let Ok(program) = std::env::current_exe()
