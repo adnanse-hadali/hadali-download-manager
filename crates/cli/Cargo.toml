@@ -3,6 +3,7 @@ name = "hdm-cli"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 description = "Command-line tester for the download engine"
 
 [dependencies]

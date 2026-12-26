@@ -3,7 +3,7 @@ Name:           hadali-download-manager
 Version:        %{version}
 Release:        1
 Summary:        Download manager with browser link, videos and YouTube playlists
-License:        Private use
+License:        GPL-3.0-only
 ExclusiveArch:  x86_64
 Requires:       /usr/bin/ffmpeg
 Obsoletes:      grab-downloader < 0.3
@@ -18,6 +18,7 @@ Loads files over several connections, takes downloads over from the browser and 
 Brings its browser extension along: Helium, Chromium, Chrome and Edge install it by themselves at their next start.
 
 %install
+install -Dm644 %{source}/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
 install -Dm755 %{source}/target/release/hdm %{buildroot}%{_bindir}/hdm
 install -Dm644 %{source}/packaging/hadali.hdm.desktop %{buildroot}%{_datadir}/applications/hadali.hdm.desktop
 install -Dm644 %{source}/crates/app/ui/icon.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/hadali.hdm.png
@@ -37,6 +38,7 @@ for folder in chromium opt/chrome opt/edge; do
 done
 
 %files
+%license %{_datadir}/licenses/%{name}/LICENSE
 %{_bindir}/hdm
 %{_datadir}/applications/hadali.hdm.desktop
 %{_datadir}/icons/hicolor/128x128/apps/hadali.hdm.png

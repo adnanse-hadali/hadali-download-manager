@@ -3,6 +3,7 @@ name = "hdm-core"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 description = "List, queues, saved progress and browser link. No windows in here."
 
 [dependencies]

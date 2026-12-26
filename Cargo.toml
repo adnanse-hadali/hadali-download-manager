@@ -6,6 +6,7 @@ resolver = "3"
 version = "0.6.3"
 edition = "2024"
 publish = false
+license = "GPL-3.0-only"
 
 [profile.release]
 lto = "thin"

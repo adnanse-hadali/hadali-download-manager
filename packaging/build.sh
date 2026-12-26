@@ -23,6 +23,6 @@ RUN=$(command -v distrobox-host-exec || true)
 $RUN rpmbuild -bb --quiet --define "version $VERSION" --define "source $SRC" --define "_buildhost localhost" --define "_topdir $SRC/target/rpm" packaging/hdm.spec
 cp target/rpm/RPMS/x86_64/hadali-download-manager-"$VERSION"-1.x86_64.rpm dist/
 L=target/hdm-$VERSION-linux; rm -rf "$L"; mkdir -p "$L"
-cp -r target/release/hdm target/extension packaging/install.sh packaging/hadali.hdm.desktop "$L"; cp -r dist/firefox "$L/firefox"; cp crates/app/ui/icon.png "$L/hadali.hdm.png"
+cp -r target/release/hdm target/extension packaging/install.sh packaging/hadali.hdm.desktop LICENSE "$L"; cp -r dist/firefox "$L/firefox"; cp crates/app/ui/icon.png "$L/hadali.hdm.png"
 tar -C target --owner=0 --group=0 -czf "dist/hdm-$VERSION-linux.tar.gz" "hdm-$VERSION-linux"
 (cd dist && sha256sum HDM-"$VERSION"-setup.exe "$STORE" HDM-firefox-"$VERSION"-unsigned.xpi hdm-"$VERSION"-linux.tar.gz hadali-download-manager-"$VERSION"-1.x86_64.rpm | tee SHA256SUMS)

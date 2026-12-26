@@ -3,6 +3,7 @@ name = "engine"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 description = "Downloads one file over several connections, straight into its final place"
 
 [dependencies]

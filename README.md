@@ -95,3 +95,10 @@ from it: with a key of your own, replace the id `gkgniefgipdjpaodpgjdinljmfolnik
 
 The Windows setup contains [FFmpeg](https://ffmpeg.org) as a separate program, under the LGPL version 3. It was built by the project
 [FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) from [FFmpeg's source](https://github.com/FFmpeg/FFmpeg), commit `dc3fa0e87b`.
+
+## Licence
+
+Copyright © 2026 adnanse-hadali
+
+HDM is free software under the [GNU General Public License, version 3](LICENSE). You may use, change and share it. Versions you share must stay
+under the same licence, with their source code. There is no warranty.
