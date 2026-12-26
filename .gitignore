@@ -3,6 +3,7 @@
 *.part
 *.pem
 *.crx
+!/packaging/hdm.crx
 .idea/
 .vscode/
 store-ids.txt

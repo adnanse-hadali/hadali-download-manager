@@ -1,4 +1,4 @@
-# Packs the finished program. Built by packaging/build.sh
+# Packs the finished program. Used by packaging/rpm.sh
 Name:           hadali-download-manager
 Version:        %{version}
 Release:        1
@@ -8,7 +8,8 @@ ExclusiveArch:  x86_64
 Requires:       /usr/bin/ffmpeg
 Obsoletes:      grab-downloader < 0.3
 %global debug_package %{nil}
-%global __strip /bin/true
+# The files are finished. Fedora's helpers shall not change them or link equal ones together.
+%global __os_install_post %{nil}
 %global extension gkgniefgipdjpaodpgjdinljmfolnikg
 # The id of the edition in the Chrome Web Store
 %global store pegjocdijepcfafmfhkimdcbgmmogefh
@@ -19,11 +20,11 @@ Brings its browser extension along: Helium, Chromium, Chrome and Edge install it
 
 %install
 install -Dm644 %{source}/LICENSE %{buildroot}%{_datadir}/licenses/%{name}/LICENSE
-install -Dm755 %{source}/target/release/hdm %{buildroot}%{_bindir}/hdm
+install -Dm755 %{source}/target/x86_64-unknown-linux-gnu/release/hdm %{buildroot}%{_bindir}/hdm
 install -Dm644 %{source}/packaging/hadali.hdm.desktop %{buildroot}%{_datadir}/applications/hadali.hdm.desktop
 install -Dm644 %{source}/crates/app/ui/icon.png %{buildroot}%{_datadir}/icons/hicolor/128x128/apps/hadali.hdm.png
 install -Dm644 %{source}/crates/app/ui/logo.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/hadali.hdm.svg
-install -Dm644 %{source}/target/hdm.crx %{buildroot}%{_datadir}/hdm/hdm.crx
+install -Dm644 %{source}/packaging/hdm.crx %{buildroot}%{_datadir}/hdm/hdm.crx
 cp -r %{source}/target/extension %{buildroot}%{_datadir}/hdm/extension
 install -Dm644 %{source}/dist/firefox/hdm-firefox.xpi %{buildroot}%{_datadir}/hdm/firefox/hdm-firefox.xpi
 mkdir -p %{buildroot}%{_libdir}/mozilla/native-messaging-hosts

@@ -85,16 +85,20 @@ cargo test --workspace
 
 Start `target/release/hdm`. Its guide then offers the folder `extension` of this project. For Firefox, run `packaging/xpi.sh dist/firefox` first.
 
-`packaging/build.sh <folder with ffmpeg.exe and its LICENSE.txt> <key.pem>` makes the packages for both systems in `dist/`. It also needs
-Rust's target `x86_64-pc-windows-gnu`, MinGW-w64, NSIS, Chromium and `rpmbuild`. The key signs the extension, and the extension's id follows
-from it: with a key of your own, replace the id `gkgniefgipdjpaodpgjdinljmfolnikg` in the source, and `key` in `extension/manifest.json`.
+The files under **Releases** are built on GitHub's own machines from the code of the version's tag, by the workflow
+[Packages](.github/workflows/packages.yml). `packaging/all.sh` (or `packaging/all.sh podman`) does the same on your Linux computer with Docker or
+Podman and puts the packages into `dist/`. The same code gives the same files, so you can compare them with the published ones.
+
+`packaging/hdm.crx` is the browser extension, signed. The key for it is not public; the build checks that the file holds exactly the code in
+`extension`. If you change the extension for a version of your own, make a key (`openssl genrsa -out my.pem 2048`), replace the id
+`gkgniefgipdjpaodpgjdinljmfolnikg` in the source and `key` in `extension/manifest.json`, and run `packaging/sign.sh my.pem` (needs Chromium).
 
 ## Made with
 
 [![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 
 The Windows setup contains [FFmpeg](https://ffmpeg.org) as a separate program, under the LGPL version 3. It was built by the project
-[FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) from [FFmpeg's source](https://github.com/FFmpeg/FFmpeg), commit `dc3fa0e87b`.
+[FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) from [FFmpeg's source](https://github.com/FFmpeg/FFmpeg), commit `b19b76de55`.
 
 ## Licence
 

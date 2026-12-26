@@ -10,5 +10,7 @@ with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for base, _, names in sorted(os.walk(folder)):
         for name in sorted(names):
             path = os.path.join(base, name)
-            z.write(path, os.path.relpath(path, folder))
+            entry = zipfile.ZipInfo(os.path.relpath(path, folder))  # always the same date: 1980
+            entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+            z.writestr(entry, open(path, "rb").read())
 PYTHON

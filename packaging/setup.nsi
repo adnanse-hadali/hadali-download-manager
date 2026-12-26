@@ -6,6 +6,8 @@ OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\HDM"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
+; The installed files get the time of the installation. So the setup does not say when and where it was built.
+SetDateSave off
 !define MUI_ICON "${SRC}/packaging/hdm.ico"
 !define MUI_UNICON "${SRC}/packaging/hdm.ico"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\hdm.exe"
@@ -46,7 +48,7 @@ Section
   ; Helium and other browsers built from plain Chromium read this entry, install the file and ask their user once. IDM does the same.
   ; Chrome and Edge take such extensions only from their stores, so Edge gets no entry (it has its own place).
   SetOutPath "$INSTDIR"
-  File "${SRC}/target/hdm.crx"
+  File "${SRC}/packaging/hdm.crx"
   WriteRegStr HKCU "${CRX}" "path" "$INSTDIR\hdm.crx"
   WriteRegStr HKCU "${CRX}" "version" "${VERSION}"
   SetOutPath "$INSTDIR\firefox"

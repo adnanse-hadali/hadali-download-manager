@@ -23,6 +23,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: No private keys
+        run: |
+          if git grep -IlE -e '-----BEGIN [A-Z ]*PRIVATE KEY' || git ls-files | grep -E '\.(pem|key|p12|pfx)$'; then echo 'A private key must never be here.'; exit 1; fi
       - name: Tools
         run: |
           sudo apt-get update -q

@@ -2,7 +2,7 @@
   "manifest_version": 2,
   "name": "Hadali Download Manager",
   "short_name": "HDM",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Hands downloads and videos to the Hadali Download Manager app on this computer.",
   "browser_specific_settings": {
     "gecko": {

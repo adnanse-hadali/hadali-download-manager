@@ -1,0 +1,107 @@
+# Builds the download packages on GitHub's own machines, from the public code alone.
+# A version tag (v1.2.3) makes a draft of the release. Started by hand, it only builds and tries the packages.
+# There are no keys here: the browser extension is signed by its owner and comes as the finished file packaging/hdm.crx.
+name: Packages
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: packages-${{ github.ref }}
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag must name the version
+        if: github.ref_type == 'tag'
+        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - name: Build
+        run: packaging/all.sh docker
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: |
+            dist/*.exe
+            dist/*.rpm
+            dist/*.tar.gz
+            dist/*.xpi
+            dist/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  windows:
+    name: Try it in Windows
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Install, start, remove
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Start-Process (Get-Item dist\HDM-*-setup.exe).FullName /S -Wait -PassThru
+          if ($setup.ExitCode) { throw "the setup ended with $($setup.ExitCode)" }
+          $hdm = "$env:LOCALAPPDATA\Programs\HDM"
+          python -I packaging\try.py "$hdm\hdm.exe" "$hdm\extension\manifest.json" "$hdm\firefox\hdm-firefox.xpi" "$env:LOCALAPPDATA\hdm\hadali.hdm.helper.json"
+          if ($LASTEXITCODE) { throw 'HDM does not work' }
+          & "$hdm\ffmpeg.exe" -v error -i crates\media\tests\data\v.mp4 -i crates\media\tests\data\a.mp4 -c copy joined.mp4
+          if ($LASTEXITCODE) { throw 'FFmpeg does not work' }
+          $entry = Get-ItemProperty 'HKCU:\Software\Google\Chrome\Extensions\gkgniefgipdjpaodpgjdinljmfolnikg'
+          if (!(Test-Path $entry.path)) { throw 'the entry for the browsers leads nowhere' }
+          Start-Process "$hdm\uninstall.exe" "/S _?=$hdm" -Wait
+          if (Test-Path "$hdm\hdm.exe") { throw 'the uninstaller left the program behind' }
+
+  linux:
+    name: Try it in Fedora and Debian
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Fedora package
+        run: packaging/try.sh docker fedora
+      - name: Archive in Debian
+        run: packaging/try.sh docker debian
+
+  release:
+    name: Draft of the release
+    if: github.ref_type == 'tag'
+    needs: [build, windows, linux]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    # The only job that may write. It runs none of the project's code, it just passes the files on.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - name: Draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist; sha256sum --strict -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "HDM ${GITHUB_REF_NAME#v}" \
+            --notes "Built on GitHub's machines from commit $GITHUB_SHA ([log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID))." -- *

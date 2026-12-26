@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Hadali Download Manager",
   "short_name": "HDM",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Hands downloads and videos to the Hadali Download Manager app on this computer.",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmTB26puRdwKuueUutxlj96D+CCcJ0FJNb8rQTRNBJ7fnC9cwnWIJa3NqlEf8MGRJ20jZvPf+86O4Zc7VNgFo60FXEJh2zQtTpuZZzZ2xlWeOrgxpjdh4n56fZZcHdlLiE2B0wOkgDh1w5Lm674sLVxxdZAg55VamE7xNQFtn4rdDVqz+uBFC0Mkx7IeF/enl14mtW/6RE1pmshHwCSykAHt8yDvV/8ZDHCmMq/M0eX+xHfnSbEISkTlmWEW1D2ALGPHqF1R85oEYi0TRehni7Sz04O+/6UZ02MLK0QwwVSefYdiJIqx/f02R03h7xwljrIeFDPay+QEFV1ig7vxGFwIDAQAB",

@@ -19,6 +19,8 @@ for name in files:
         assert not re.search(r"TUBE = |youtubei|googlevideo|movie_player|offscreen|declarativeNetRequest", text), name
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name in sorted(files):
-        z.write(os.path.join(folder, name), name)
+        entry = zipfile.ZipInfo(name)  # always the same date: 1980
+        entry.compress_type, entry.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+        z.writestr(entry, open(os.path.join(folder, name), "rb").read())
 print(out)
 PYTHON
